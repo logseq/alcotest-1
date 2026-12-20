@@ -86,7 +86,12 @@ module Unix_platform (M : Alcotest_engine.Monad.S) = struct
   (* On Windows, [Unix.stdout] and [Unix.stderr] cache their HANDLE, which a
      C-level dup2 would close. Redirecting through them keeps them valid. *)
   let redirect_std_outputs output =
-    if Sys.win32 then (
+    let dup_works =
+      match (try Some (Unix.dup Unix.stdout) with _ -> None) with
+      | Some fd -> Unix.close fd; true
+      | None -> false
+    in
+    if Sys.win32 && dup_works then (
       let saved_stdout = Unix.dup Unix.stdout
       and saved_stderr = Unix.dup Unix.stderr in
       let output = Unix.descr_of_out_channel output in
@@ -97,9 +102,12 @@ module Unix_platform (M : Alcotest_engine.Monad.S) = struct
         Unix.dup2 saved_stderr Unix.stderr;
         Unix.close saved_stdout;
         Unix.close saved_stderr)
-    else (
+    else if not Sys.win32 then (
       before_test ~output ~stdout:Stdlib.stdout ~stderr:Stdlib.stderr;
       fun () -> after_test ~stdout:Stdlib.stdout ~stderr:Stdlib.stderr)
+    else
+      (* win32 with broken dup: skip redirection, tests still run *)
+      (fun () -> ())
 
   type file_descriptor = out_channel
 
