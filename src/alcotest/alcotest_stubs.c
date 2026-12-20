@@ -89,6 +89,14 @@ CAMLprim value ocaml_alcotest_get_terminal_dimensions(value unit)
 
 #endif
 
+#ifdef _WIN32
+/* MSVC exposes the fd duplication calls only with underscore spellings */
+#include <io.h>
+#define dup _dup
+#define dup2 _dup2
+#define close _close
+#endif
+
 /* duplicated from caml/sys.h and io.c */
 CAMLextern value caml_channel_descriptor(value vchannel);
 #define NO_ARG Val_int(0)
